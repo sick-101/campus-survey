@@ -1,0 +1,13 @@
+project.private.config.json
+node_modules/
+miniprogram_npm/
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.xlsx
+*.geojson
+*.zip
+.DS_Store
+Thumbs.db

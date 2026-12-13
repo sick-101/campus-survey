@@ -1,0 +1,123 @@
+<view wx:if="{{allowed}}" class="page">
+  <view class="place-bar">
+    <view class="place-name">中国计量大学</view>
+    <view class="top-actions"><button wx:if="{{screen === 'home'}}" class="group-link" bindtap="group">小组 {{joined}}/4</button>
+    <button class="sync {{loadFailed ? 'warn' : ''}}" bindtap="syncBadge" aria-label="{{pendingCount ? '查看待同步草稿' : status}}">
+      <view class="dot {{local || loadFailed ? 'neutral' : ''}}"></view>{{pendingCount ? pendingCount + ' 条待同步' : status}}
+    </button></view>
+  </view>
+  <view class="map-wrap">
+    <map id="survey-map" class="map" latitude="{{latitude}}" longitude="{{longitude}}"
+      scale="{{scale}}" min-scale="5" max-scale="20" markers="{{markers}}" subkey="{{mapKey}}"
+      show-location="{{gpsAllowed}}" show-scale="{{true}}" enable-rotate="{{false}}"
+      enable-overlooking="{{false}}" enable-scroll="{{!busy && !(screen === 'add' && mode === 'gps')}}"
+      bindmarkertap="inspect">
+      <cover-view wx:if="{{screen === 'add' && (mode === 'manual' || (mode === 'gps' && !locating && !locationError))}}" class="aim">
+        <cover-image src="/icons/aim.png" class="aim-image"></cover-image>
+      </cover-view>
+      <cover-view wx:if="{{screen === 'home'}}" class="locate" bindtap="recenter">
+        <cover-image class="locate-image" src="/icons/locate.png"></cover-image>
+      </cover-view>
+    </map>
+  </view>
+  <view wx:if="{{screen === 'home'}}" class="sheet home">
+    <view class="title-row"><text class="title">调研标注</text><text class="count">{{count}} 个点位</text></view>
+    <button class="primary" bindtap="start">＋ 添加标注</button>
+  </view>
+  <view wx:elif="{{screen === 'add'}}" class="sheet editor">
+    <view class="title-row"><text class="title">{{editing ? '编辑标注' : '添加标注'}}</text><button class="text-btn" disabled="{{busy}}" bindtap="close">取消</button></view>
+    <scroll-view scroll-y class="editor-scroll">
+      <view class="segment">
+        <button class="segment-btn {{mode === 'gps' ? 'active' : ''}}" bindtap="useGps" disabled="{{busy}}">当前位置</button>
+        <button class="segment-btn {{mode === 'manual' ? 'active' : ''}}" bindtap="manual" disabled="{{busy}}">地图选点</button>
+      </view>
+      <view class="hint" aria-live="polite">
+        <text wx:if="{{!mode}}">选择标注位置的方式</text>
+        <text wx:elif="{{mode === 'keep'}}">保留原位置，点「地图选点」可移动</text>
+        <text wx:elif="{{mode === 'manual'}}">拖动地图，将准星对准目标</text>
+        <text wx:elif="{{locating}}">正在获取当前位置…</text>
+        <text wx:elif="{{locationError}}">{{locationError}}</text>
+        <text wx:elif="{{accuracy}}">手机报告精度约 {{accuracy}} 米，可切换地图选点</text>
+        <text wx:else>已获取当前位置</text>
+      </view>
+      <view class="kinds">
+        <button wx:for="{{quick}}" wx:key="id" class="kind {{selected.id === item.id ? 'chosen' : ''}}" data-id="{{item.id}}" bindtap="chooseCategory">
+          <image class="kind-icon" src="{{item.icon}}"/><text>{{item.name}}</text>
+        </button>
+        <button class="kind {{selected.id !== 'cover' && selected.id !== 'tree' && selected.id !== 'lamp' ? 'chosen' : ''}}" bindtap="toggleMore">
+          <block wx:if="{{selected.id !== 'cover' && selected.id !== 'tree' && selected.id !== 'lamp'}}">
+            <image class="kind-icon" src="{{selected.icon}}"/><text>{{selected.name}}</text>
+          </block>
+          <block wx:else><text class="more-dot">···</text><text>更多</text></block>
+        </button>
+      </view>
+      <view wx:if="{{more}}" class="options">
+        <button wx:for="{{extra}}" wx:key="id" data-id="{{item.id}}" class="option {{selected.id === item.id ? 'option-on' : ''}}" bindtap="chooseCategory">{{item.name}}</button>
+      </view>
+      <button class="disclose" bindtap="toggleExtras"><text>补充信息</text><text class="sub">{{expanded ? '收起 －' : '选填 ＋'}}</text></button>
+      <view wx:if="{{expanded}}" class="extras">
+        <label wx:for="{{selected.fields}}" wx:key="*this" class="field">
+          <text>{{item}}</text><input data-key="{{item}}" value="{{fields[item] || ''}}" maxlength="300" bindinput="fieldInput" disabled="{{busy}}" placeholder="填写{{item}}"/>
+        </label>
+        <label class="field"><text>备注</text><input data-key="备注" value="{{fields['备注'] || ''}}" maxlength="300" bindinput="fieldInput" disabled="{{busy}}" placeholder="例如：长椅东侧"/></label>
+        <view class="photos"><view wx:for="{{photoItems}}" wx:key="key" class="photo">
+          <image class="thumb" src="{{item.path}}" mode="aspectFill"/><button class="remove" data-key="{{item.key}}" bindtap="removePhoto" aria-label="移除照片">×</button>
+        </view><button wx:if="{{3 > photoItems.length}}" class="attach" bindtap="addPhotos">＋ 照片</button></view>
+      </view>
+    </scroll-view>
+    <button class="primary" disabled="{{busy || !mode || (mode === 'gps' && (locating || locationError))}}" loading="{{busy}}" bindtap="save">{{busy ? '正在保存' : '保存标注'}}</button>
+  </view>
+  <view wx:elif="{{screen === 'group'}}" class="sheet team">
+    <view class="title-row"><text class="title">{{manage ? '成员设置' : '调研小组'}}</text>
+      <button class="text-btn" bindtap="{{manage ? 'backGroup' : 'close'}}" disabled="{{busy}}">{{manage ? '返回' : '完成'}}</button>
+    </view>
+    <view wx:if="{{manage}}">
+      <label class="field"><text>组内称呼</text><input value="{{manage.name}}" maxlength="16" bindinput="manageField" data-field="name"/></label>
+      <label wx:if="{{!local && !manage.bound}}" class="field"><text>本人绑定码</text><input value="{{manage.code}}" maxlength="32" placeholder="粘贴本人发来的绑定码" bindinput="manageField" data-field="code"/></label>
+      <button class="primary" bindtap="saveMember" loading="{{busy}}" disabled="{{busy}}">保存</button>
+    </view>
+    <scroll-view wx:else scroll-y class="team-scroll">
+      <view wx:for="{{members}}" wx:key="slot" class="member-row">
+        <view class="avatar {{item.joined ? 'joined' : ''}}">{{item.slot+1}}</view>
+        <view class="member-main"><text class="member-name">{{item.name}}<text wx:if="{{item.slot === me}}">（我）</text></text>
+          <text class="sub">{{item.joined ? '已加入' : item.bound ? '已绑定 · 待进入' : '待加入'}}<text wx:if="{{item.joined}}"> · {{item.count}} 个点位</text></text>
+        </view>
+        <button wx:if="{{me === 0}}" class="member-edit" data-slot="{{item.slot}}" bindtap="manageMember">{{item.bound || local ? '设置' : '绑定'}}</button>
+      </view>
+      <view wx:if="{{local}}" class="hint">本机体验 · 云端绑定后显示四人的实际加入状态</view>
+      <button wx:if="{{pendingCount}}" class="disclose" bindtap="openDrafts"><text>待同步草稿 · {{pendingCount}}</text><text class="sub">查看 ›</text></button>
+      <button wx:if="{{me === 0}}" class="export" bindtap="exportData" loading="{{exporting}}" disabled="{{exporting}}">导出调研成果</button>
+    </scroll-view>
+  </view>
+  <view wx:elif="{{screen === 'drafts'}}" class="sheet team">
+    <view class="title-row"><text class="title">待同步草稿</text><button class="text-btn" bindtap="closeDrafts">返回</button></view>
+    <scroll-view scroll-y class="team-scroll">
+      <view wx:for="{{queue}}" wx:key="op" class="field">
+        <view><text>{{item.name}}</text><view class="sub">{{item.time}} · {{item.photoCount}} 张照片</view>
+          <view class="hint" aria-live="polite">{{syncOp === item.op ? syncStage : item.problem || syncFailure || '已存到本机，等待同步'}}</view>
+          <button wx:if="{{item.failedPhoto}}" class="member-edit" disabled="{{syncBusy}}" data-op="{{item.op}}" data-photo="{{item.failedPhoto}}" bindtap="replaceDraftPhoto">重选这张照片</button>
+        </view>
+        <button class="member-edit" disabled="{{syncBusy}}" data-op="{{item.op}}" bindtap="discardDraft">丢弃</button>
+      </view>
+      <view wx:if="{{!pendingCount}}" class="hint">草稿均已同步</view>
+    </scroll-view>
+    <button wx:if="{{pendingCount}}" class="primary" loading="{{syncBusy}}" disabled="{{syncBusy}}" bindtap="retryDrafts">{{syncBusy ? '正在同步' : '重新同步'}}</button>
+  </view>
+  <view wx:elif="{{detail}}" class="sheet detail">
+    <view class="title-row"><view class="detail-name"><image class="kind-icon" src="{{detail.kind.icon}}"/><text class="title">{{detail.kind.name}}</text></view><button class="text-btn" bindtap="close">完成</button></view>
+    <scroll-view class="detail-scroll" scroll-y>
+      <view class="credit">{{detail.authorName}}<text wx:if="{{detail.when}}"> · {{detail.when}}</text><text wx:if="{{detail.pending}}"> · 待同步</text></view>
+      <button wx:if="{{local && detail.author === -1}}" class="text-btn" disabled="{{busy}}" bindtap="claimPoint">认领为我的采集</button>
+      <view class="detail-meta">{{detail.mode === 'gps' ? '当前位置采集' : '地图手动选点'}}<text wx:if="{{detail.accuracy}}"> · 约 {{detail.accuracy}} 米精度</text></view>
+      <view wx:for="{{detailFields}}" wx:key="name" class="detail-field"><text class="sub">{{item.name}}</text><text>{{item.value}}</text></view>
+      <view class="photos" wx:if="{{detailUrls.length}}"><image wx:for="{{detailUrls}}" wx:key="*this" class="thumb" src="{{item}}" data-url="{{item}}" mode="aspectFill" bindtap="preview"/></view>
+    </scroll-view>
+    <view wx:if="{{detail.canEdit}}" class="edit-actions"><button bindtap="editPoint" disabled="{{busy}}">编辑标注</button><button class="danger" bindtap="removePoint" disabled="{{busy}}">撤销标注</button></view>
+  </view>
+</view>
+<view wx:else class="gate">
+  <view class="title">{{authNote}}</view>
+  <text wx:if="{{loginCode}}" class="hint">把本人的绑定码交给组长，绑定后重新验证。</text>
+  <button wx:if="{{loginCode}}" class="primary" bindtap="copyCode">复制我的绑定码</button>
+  <button class="text-btn" bindtap="refresh">重新验证</button>
+</view>

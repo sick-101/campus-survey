@@ -1,0 +1,20 @@
+{
+  "pages": [
+    "pages/map/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "校园调研",
+    "navigationBarBackgroundColor": "#f9fafb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f9fafb"
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于在你指定时，将当前位置标为校园调研采集点"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation"
+  ],
+  "sitemapLocation": "sitemap.json"
+}
